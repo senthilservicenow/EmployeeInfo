@@ -1,0 +1,59 @@
+name: ServiceNow CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ─── CI: Run on Pull Request ───────────────────────────────────────────
+  ci:
+    name: Run ATF Tests on Dev
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Apply changes to Dev instance
+        uses: ServiceNow/sncicd-apply-changes@v2
+        env:
+          nowauth:     ${{ secrets.SN_USERNAME }}:${{ secrets.SN_PASSWORD }}
+          nowinstance: ${{ secrets.SN_INSTANCE_DEV }}
+
+      - name: Run ATF Test Suite
+        uses: ServiceNow/sncicd-tests-run@v2
+        with:
+          testSuiteSysId: <your_test_suite_sys_id>
+        env:
+          nowauth:     ${{ secrets.SN_USERNAME }}:${{ secrets.SN_PASSWORD }}
+          nowinstance: ${{ secrets.SN_INSTANCE_DEV }}
+
+  # ─── CD: Deploy on merge to main ───────────────────────────────────────
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: []
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install app on Prod instance
+        uses: ServiceNow/sncicd-install-app@v2
+        with:
+          version:    ${{ github.sha }}
+        env:
+          nowauth:     ${{ secrets.SN_USERNAME }}:${{ secrets.SN_PASSWORD }}
+          nowinstance: ${{ secrets.SN_INSTANCE_PROD }}
+
+      - name: Run smoke tests on Prod
+        uses: ServiceNow/sncicd-tests-run@v2
+        with:
+          testSuiteSysId: '8bd6d67ddb452300d1be8c233a9619ea'
+        env:
+          nowauth:     ${{ secrets.SN_USERNAME }}:${{ secrets.SN_PASSWORD }}
+          nowinstance: ${{ secrets.SN_INSTANCE_PROD }}
